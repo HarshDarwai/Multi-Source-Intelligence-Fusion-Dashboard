@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INTEL FUSION — Intelligence Operations Dashboard</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ============================
+       SCAN LINE OVERLAY
+  ============================= -->
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- ============================
+       HEADER / TOP BAR
+  ============================= -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <div class="logo-mark">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <polygon points="14,2 26,9 26,19 14,26 2,19 2,9" stroke="#00ff88" stroke-width="1.5" fill="none"/>
+          <polygon points="14,7 21,11 21,17 14,21 7,17 7,11" stroke="#00ff88" stroke-width="1" fill="rgba(0,255,136,0.05)"/>
+          <circle cx="14" cy="14" r="2.5" fill="#00ff88"/>
+        </svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-main">INTEL FUSION</span>
+        <span class="logo-sub">INTELLIGENCE OPERATIONS PLATFORM v2.4.1</span>
+      </div>
+    </div>
+    <div class="top-bar-center">
+      <div class="status-strip">
+        <span class="status-dot active"></span>
+        <span class="status-label">SYSTEM NOMINAL</span>
+        <span class="divider">|</span>
+        <span id="live-clock"></span>
+        <span class="divider">|</span>
+        <span class="classification">RESTRICTED</span>
+      </div>
+    </div>
+    <div class="top-bar-right">
+      <div class="stat-pill" id="stat-total">
+        <span class="stat-val">0</span>
+        <span class="stat-key">TOTAL</span>
+      </div>
+      <div class="stat-pill osint" id="stat-osint">
+        <span class="stat-val">0</span>
+        <span class="stat-key">OSINT</span>
+      </div>
+      <div class="stat-pill humint" id="stat-humint">
+        <span class="stat-val">0</span>
+        <span class="stat-key">HUMINT</span>
+      </div>
+      <div class="stat-pill imint" id="stat-imint">
+        <span class="stat-val">0</span>
+        <span class="stat-key">IMINT</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================
+       MAIN LAYOUT
+  ============================= -->
+  <main class="app-layout">
+
+    <!-- ========================
+         LEFT SIDEBAR
+    ========================= -->
+    <aside class="sidebar left-sidebar">
+
+      <!-- Filter Panel -->
+      <section class="panel filter-panel">
+        <div class="panel-header">
+          <span class="panel-icon">◈</span>
+          <span>LAYER CONTROL</span>
+        </div>
+        <div class="panel-body">
+          <label class="filter-toggle" data-type="OSINT">
+            <input type="checkbox" checked id="filter-osint" />
+            <span class="toggle-track osint-track">
+              <span class="toggle-thumb"></span>
+            </span>
+            <span class="toggle-label">
+              <span class="marker-dot osint-dot"></span>
+              OSINT
+            </span>
+            <span class="filter-count" id="count-osint">0</span>
+          </label>
+          <label class="filter-toggle" data-type="HUMINT">
+            <input type="checkbox" checked id="filter-humint" />
+            <span class="toggle-track humint-track">
+              <span class="toggle-thumb"></span>
+            </span>
+            <span class="toggle-label">
+              <span class="marker-dot humint-dot"></span>
+              HUMINT
+            </span>
+            <span class="filter-count" id="count-humint">0</span>
+          </label>
+          <label class="filter-toggle" data-type="IMINT">
+            <input type="checkbox" checked id="filter-imint" />
+            <span class="toggle-track imint-track">
+              <span class="toggle-thumb"></span>
+            </span>
+            <span class="toggle-label">
+              <span class="marker-dot imint-dot"></span>
+              IMINT
+            </span>
+            <span class="filter-count" id="count-imint">0</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Map Style -->
+      <section class="panel style-panel">
+        <div class="panel-header">
+          <span class="panel-icon">◧</span>
+          <span>MAP LAYER</span>
+        </div>
+        <div class="panel-body map-styles">
+          <button class="map-style-btn active" data-style="dark">TACTICAL DARK</button>
+          <button class="map-style-btn" data-style="satellite">SATELLITE</button>
+          <button class="map-style-btn" data-style="terrain">TERRAIN</button>
+          <button class="map-style-btn" data-style="streets">STREETS</button>
+        </div>
+      </section>
+
+      <!-- Intelligence Feed -->
+      <section class="panel feed-panel">
+        <div class="panel-header">
+          <span class="panel-icon">⊞</span>
+          <span>INTEL FEED</span>
+          <span class="feed-live">● LIVE</span>
+        </div>
+        <div class="panel-body">
+          <div id="intel-feed" class="intel-feed">
+            <div class="feed-loading">LOADING INTELLIGENCE FEED...</div>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- ========================
+         MAP CONTAINER
+    ========================= -->
+    <div class="map-wrapper">
+      <div id="map"></div>
+
+      <!-- Map HUD overlays -->
+      <div class="map-hud top-left">
+        <div class="hud-coord" id="hud-coords">
+          <span class="hud-label">LAT</span> <span id="hud-lat">28.6139</span>
+          <span class="hud-sep">|</span>
+          <span class="hud-label">LON</span> <span id="hud-lon">77.2090</span>
+        </div>
+      </div>
+      <div class="map-hud top-right">
+        <div class="hud-zoom" id="hud-zoom">ZOOM <span id="zoom-level">10</span></div>
+      </div>
+
+      <!-- Radar sweep decoration -->
+      <div class="radar-sweep" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none">
+          <circle cx="60" cy="60" r="58" stroke="rgba(0,255,136,0.08)" stroke-width="1"/>
+          <circle cx="60" cy="60" r="38" stroke="rgba(0,255,136,0.06)" stroke-width="1"/>
+          <circle cx="60" cy="60" r="18" stroke="rgba(0,255,136,0.1)" stroke-width="1"/>
+          <line x1="60" y1="60" x2="60" y2="2" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+          <line x1="60" y1="60" x2="118" y2="60" stroke="rgba(0,255,136,0.06)" stroke-width="1"/>
+          <circle cx="60" cy="60" r="3" fill="rgba(0,255,136,0.4)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ========================
+         RIGHT SIDEBAR
+    ========================= -->
+    <aside class="sidebar right-sidebar">
+
+      <!-- Upload Data Panel -->
+      <section class="panel upload-panel">
+        <div class="panel-header">
+          <span class="panel-icon">⬆</span>
+          <span>DATA INGEST — FILES</span>
+        </div>
+        <div class="panel-body">
+          <div
+            id="data-dropzone"
+            class="dropzone"
+            data-type="data"
+          >
+            <div class="dropzone-icon">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                <rect x="4" y="6" width="24" height="20" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M12 14l4-4 4 4M16 10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M10 22h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="dropzone-text">
+              <span class="dropzone-title">DROP CSV / JSON / XLSX</span>
+              <span class="dropzone-sub">or click to browse</span>
+            </div>
+            <div class="dropzone-formats">
+              <span class="fmt-tag">CSV</span>
+              <span class="fmt-tag">JSON</span>
+              <span class="fmt-tag">XLSX</span>
+            </div>
+            <input type="file" id="data-file-input" accept=".csv,.json,.xlsx,.xls" hidden />
+          </div>
+        </div>
+      </section>
+
+      <!-- Upload Image Panel -->
+      <section class="panel upload-panel">
+        <div class="panel-header">
+          <span class="panel-icon">⬆</span>
+          <span>DATA INGEST — IMAGERY</span>
+        </div>
+        <div class="panel-body">
+          <div id="image-dropzone" class="dropzone image-dropzone" data-type="image">
+            <div class="dropzone-icon imint-color">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                <rect x="3" y="7" width="26" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <circle cx="11" cy="14" r="3" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M3 22l7-6 5 5 4-3 8 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="dropzone-text">
+              <span class="dropzone-title">DROP JPG / JPEG / PNG</span>
+              <span class="dropzone-sub">or click to browse</span>
+            </div>
+            <div class="dropzone-formats">
+              <span class="fmt-tag imint-tag">JPG</span>
+              <span class="fmt-tag imint-tag">JPEG</span>
+              <span class="fmt-tag imint-tag">PNG</span>
+            </div>
+            <input type="file" id="image-file-input" accept=".jpg,.jpeg,.png" hidden />
+          </div>
+
+          <!-- Optional coordinate input for images -->
+          <div class="coord-input-group">
+            <label class="coord-label">OPTIONAL GEOTAG</label>
+            <div class="coord-inputs">
+              <input type="number" id="img-lat" class="coord-input" placeholder="LAT" step="0.0001" min="-90" max="90" />
+              <input type="number" id="img-lon" class="coord-input" placeholder="LON" step="0.0001" min="-180" max="180" />
+            </div>
+            <input type="text" id="img-title" class="coord-input title-input" placeholder="REPORT TITLE (optional)" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Upload Progress -->
+      <section class="panel progress-panel" id="progress-panel" style="display:none">
+        <div class="panel-header">
+          <span class="panel-icon">⟳</span>
+          <span>PROCESSING</span>
+        </div>
+        <div class="panel-body">
+          <div class="progress-bar-wrap">
+            <div class="progress-bar" id="progress-bar"></div>
+          </div>
+          <div id="progress-msg" class="progress-msg">Initializing...</div>
+        </div>
+      </section>
+
+      <!-- Selected Point Detail -->
+      <section class="panel detail-panel" id="detail-panel" style="display:none">
+        <div class="panel-header">
+          <span class="panel-icon">◎</span>
+          <span>INTEL DETAIL</span>
+          <button class="close-btn" id="detail-close">✕</button>
+        </div>
+        <div class="panel-body" id="detail-body">
+        </div>
+      </section>
+
+    </aside>
+
+  </main>
+
+  <!-- ============================
+       TOAST NOTIFICATION
+  ============================= -->
+  <div id="toast-container"></div>
+
+  <!-- ============================
+       HOVER POPUP (custom)
+  ============================= -->
+  <div id="hover-popup" class="hover-popup" style="display:none">
+    <div class="hover-popup-inner" id="hover-popup-inner"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
